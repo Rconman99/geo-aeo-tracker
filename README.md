@@ -74,6 +74,8 @@ Existing tools charge **$200–$500+/month**, lock you into closed ecosystems, a
 - ⏰ **Scheduled auto-runs**: configurable interval-based batch scraping
 - 🚀 **Fully parallel batch runs**: all prompt × provider combos execute simultaneously
 - 📅 **Historical comparison**: delta tracking across time periods
+- 💾 **Durable source evidence**: no 500-run truncation; import/export versioned JSON bundles and one-row-per-citation CSV evidence
+- 🏷️ **Point-in-time dimensions**: prompt tags such as `market:`, `service:`, `location:`, `topic:`, and `intent:` are copied onto every run
 - 🏢 **Multi-workspace**: manage multiple brands/projects independently
 - 🎨 **Dark/light/system** theme with a polished sidebar UI
 - 📱 **Mobile-responsive**: collapsible sidebar with hamburger menu, adaptive KPI grid, and scrollable model toolbar — works on any screen size
@@ -102,6 +104,7 @@ Next.js 16.1 + Turbopack
 │       └── tabs/                   # 13 tab components
 ├── lib/
 │   ├── client/sovereign-store.ts   # IndexedDB + localStorage persistence
+│   ├── shared/run-portability.mjs   # Versioned run import/export, dedupe, source CSV
 │   ├── server/
 │   │   ├── brightdata-scraper.ts   # Bright Data AI Scraper integration
 │   │   ├── brightdata-platforms.ts # 6-platform citation scraper
@@ -113,7 +116,8 @@ Next.js 16.1 + Turbopack
 │   └── demo-data.ts               # Deterministic seed data for demo mode
 └── scripts/
     ├── test-scraper.js             # API validation script
-    └── test-pillar.js              # Feature pillar tests
+    ├── test-pillar.js              # Feature pillar tests
+    └── test-run-portability.mjs     # Durable run contract tests
 ```
 
 **Key decisions:**
@@ -172,9 +176,19 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ```bash
 npm run test:scraper    # Test Bright Data API connection
+npm run test:portability # Validate run bundle import, dedupe, and source CSV
 npm run build           # Full production build check
 npm run lint            # ESLint
 ```
+
+### Scheduled-run ingestion
+
+The **Citation Opportunities** tab can import a versioned `geo-aeo-run-bundle`
+from any scheduled collector and export the complete archive as JSON or
+source-level CSV. Each run retains the answer, cited URLs, provider, prompt,
+timestamp, mention fields, and point-in-time tags. See
+[`docs/run-bundle-contract.md`](docs/run-bundle-contract.md) for the schema and
+dimension-tag contract.
 
 ## Deploy to Vercel
 

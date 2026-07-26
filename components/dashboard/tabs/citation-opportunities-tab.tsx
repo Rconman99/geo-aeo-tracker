@@ -1,10 +1,18 @@
-import { useMemo, useState, useCallback } from "react";
+import { useMemo, useState, useCallback, useRef, type ChangeEvent } from "react";
 import type { ScrapeRun } from "@/components/dashboard/types";
 import { PROVIDER_LABELS, type Provider } from "@/components/dashboard/types";
+import {
+  buildRunBundle,
+  buildSourceLevelCsv,
+  parseRunBundle,
+} from "@/lib/shared/run-portability.mjs";
 
 type CitationOpportunitiesTabProps = {
   runs: ScrapeRun[];
+  brandName?: string;
   brandWebsites?: string[];
+  workspaceId?: string;
+  onImportRuns?: (runs: ScrapeRun[]) => { added: number; duplicates: number };
 };
 
 type Opportunity = {
@@ -25,8 +33,8 @@ function extractDomain(url: string): string {
   }
 }
 
-function downloadCsv(filename: string, content: string) {
-  const blob = new Blob([content], { type: "text/csv" });
+function downloadFile(filename: string, content: string, type: string) {
+  const blob = new Blob([content], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -37,11 +45,19 @@ function downloadCsv(filename: string, content: string) {
 
 type SortKey = "citations" | "prompts" | "competitors" | "domain";
 
-export function CitationOpportunitiesTab({ runs, brandWebsites = [] }: CitationOpportunitiesTabProps) {
+export function CitationOpportunitiesTab({
+  runs,
+  brandName = "",
+  brandWebsites = [],
+  workspaceId = "",
+  onImportRuns,
+}: CitationOpportunitiesTabProps) {
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<SortKey>("citations");
   const [expandedOpp, setExpandedOpp] = useState<Record<string, boolean>>({});
   const [view, setView] = useState<"domain" | "url">("domain");
+  const [importStatus, setImportStatus] = useState("");
+  const importInputRef = useRef<HTMLInputElement>(null);
 
   const brandDomains = useMemo(() => new Set(brandWebsites.map((w) => extractDomain(w)).filter(Boolean)), [brandWebsites]);
 
@@ -170,28 +186,109 @@ export function CitationOpportunitiesTab({ runs, brandWebsites = [] }: CitationO
     opportunities.forEach((opp) => {
       csv += `"${opp.domain}","${opp.url}",${opp.citationCount},"${opp.prompts.join(" | ")}","${opp.providers.join(", ")}","${opp.competitorsMentioned.join(", ")}","${opp.highPriority ? "High" : "Standard"}"\n`;
     });
-    downloadCsv(`citation-opportunities-${new Date().toISOString().slice(0, 10)}.csv`, csv);
+    downloadFile(`citation-opportunities-${new Date().toISOString().slice(0, 10)}.csv`, csv, "text/csv;charset=utf-8");
   }, [opportunities]);
+
+  const exportRunBundle = useCallback(() => {
+    const bundle = buildRunBundle(runs, { workspaceId, brandName, websites: brandWebsites });
+    downloadFile(
+      `aeo-source-runs-${new Date().toISOString().slice(0, 10)}.json`,
+      `${JSON.stringify(bundle, null, 2)}\n`,
+      "application/json",
+    );
+  }, [runs, workspaceId, brandName, brandWebsites]);
+
+  const exportSourceCsv = useCallback(() => {
+    downloadFile(
+      `aeo-source-evidence-${new Date().toISOString().slice(0, 10)}.csv`,
+      buildSourceLevelCsv(runs, brandWebsites),
+      "text/csv;charset=utf-8",
+    );
+  }, [runs, brandWebsites]);
+
+  const importRunBundle = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !onImportRuns) return;
+    try {
+      const imported = parseRunBundle(JSON.parse(await file.text()));
+      const result = onImportRuns(imported);
+      setImportStatus(`Imported ${result.added}; skipped ${result.duplicates} duplicate${result.duplicates === 1 ? "" : "s"}.`);
+    } catch (error) {
+      setImportStatus(`Import failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }, [onImportRuns]);
+
+  const portabilityControls = (
+    <div className="rounded-lg border border-th-border bg-th-card px-3 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="text-sm font-medium text-th-text">Durable source-level run archive</div>
+          <p className="text-xs text-th-text-muted">
+            {runs.length} run{runs.length === 1 ? "" : "s"} retained with prompts, tags, model metadata, mentions, and cited URLs.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={exportRunBundle}
+            disabled={runs.length === 0}
+            className="bd-chip rounded-md px-2.5 py-1.5 text-xs disabled:opacity-40"
+          >
+            Export run bundle
+          </button>
+          <button
+            onClick={exportSourceCsv}
+            disabled={runs.length === 0}
+            className="bd-chip rounded-md px-2.5 py-1.5 text-xs disabled:opacity-40"
+          >
+            Export source evidence
+          </button>
+          {onImportRuns && (
+            <>
+              <button
+                onClick={() => importInputRef.current?.click()}
+                className="bd-btn-primary rounded-md px-2.5 py-1.5 text-xs"
+              >
+                Import run bundle
+              </button>
+              <input
+                ref={importInputRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={importRunBundle}
+                className="hidden"
+              />
+            </>
+          )}
+        </div>
+      </div>
+      {importStatus && <p className="mt-2 text-xs text-th-text-secondary">{importStatus}</p>}
+    </div>
+  );
 
   if (opportunities.length === 0) {
     return (
-      <div className="rounded-lg border border-th-border bg-th-card-alt p-8 text-center">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-th-accent-soft">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-th-text-accent">
-            <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
-            <path d="M9 18h6" /><path d="M10 22h4" />
-          </svg>
+      <div className="space-y-3">
+        {portabilityControls}
+        <div className="rounded-lg border border-th-border bg-th-card-alt p-8 text-center">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-th-accent-soft">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-th-text-accent">
+              <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+              <path d="M9 18h6" /><path d="M10 22h4" />
+            </svg>
+          </div>
+          <p className="text-sm font-medium text-th-text">No citation opportunities found yet</p>
+          <p className="mt-1 text-sm text-th-text-secondary">
+            Run prompts or import a source-level run bundle to discover URLs cited where your brand is not mentioned.
+          </p>
         </div>
-        <p className="text-sm font-medium text-th-text">No citation opportunities found yet</p>
-        <p className="mt-1 text-sm text-th-text-secondary">
-          Run prompts to discover URLs that AI models cite in responses where your brand isn&apos;t mentioned. These are high-value outreach targets.
-        </p>
       </div>
     );
   }
 
   return (
     <div className="space-y-3">
+      {portabilityControls}
       {/* ── Header: stats + controls ── */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex items-center gap-5">
