@@ -18,6 +18,11 @@ import { DocumentationTab } from "@/components/dashboard/tabs/documentation-tab"
 import { SROAnalysisTab } from "@/components/dashboard/tabs/sro-analysis-tab";
 import type { AppState, Battlecard, DriftAlert, Provider, RunDelta, ScheduleInterval, ScrapeRun, TabKey, TaggedPrompt, Workspace } from "@/components/dashboard/types";
 import { ALL_PROVIDERS, PROVIDER_LABELS, SCHEDULE_OPTIONS, tabs } from "@/components/dashboard/types";
+import {
+  mergeScrapeRuns,
+  normalizeScrapeRun,
+  normalizeScrapeRuns,
+} from "@/lib/shared/run-portability.mjs";
 
 /* ── Inline SVG icon helpers (16×16) ─────────────────────────────── */
 function Icon({ children }: { children: ReactNode }) {
@@ -369,6 +374,7 @@ export function SovereignDashboard({ demoMode = false }: { demoMode?: boolean } 
         if (merged.activeProviders.length === 0) {
           merged.activeProviders = [merged.provider];
         }
+        merged.runs = normalizeScrapeRuns(Array.isArray(data.runs) ? data.runs : []);
         setState(merged);
       }
     });
@@ -401,7 +407,7 @@ export function SovereignDashboard({ demoMode = false }: { demoMode?: boolean } 
   busyRef.current = busy;
 
   /** ref to latest callScrapeOne so the scheduler callback doesn't use stale brand terms */
-  const callScrapeOneRef = useRef<(prompt: string, provider: Provider) => Promise<ScrapeRun | null>>(
+  const callScrapeOneRef = useRef<(prompt: string, provider: Provider, promptTags?: string[]) => Promise<ScrapeRun | null>>(
     // placeholder — will be assigned after callScrapeOne is defined
     async () => null,
   );
@@ -439,7 +445,12 @@ export function SovereignDashboard({ demoMode = false }: { demoMode?: boolean } 
   const runScheduledBatch = useCallback(async () => {
     const s = stateRef.current;
     if (busyRef.current) return; // skip if already running
-    const prompts = s.customPrompts.length > 0 ? s.customPrompts.map((p) => p.text) : [s.prompt];
+    const prompts = s.customPrompts.length > 0
+      ? s.customPrompts.map((prompt) => ({
+          ...prompt,
+          text: prompt.text.replace(/\{brand\}/gi, s.brand.brandName || "our brand"),
+        }))
+      : [{ text: s.prompt, tags: [] }];
     const providers = s.activeProviders;
     if (prompts.length === 0 || providers.length === 0) return;
 
@@ -449,7 +460,7 @@ export function SovereignDashboard({ demoMode = false }: { demoMode?: boolean } 
     const allRuns: ScrapeRun[] = [];
     for (const prompt of prompts) {
       const results = await Promise.allSettled(
-        providers.map((p) => callScrapeOneRef.current(prompt, p)),
+        providers.map((p) => callScrapeOneRef.current(prompt.text, p, prompt.tags)),
       );
       for (const r of results) {
         if (r.status === "fulfilled" && r.value) allRuns.push(r.value);
@@ -461,7 +472,7 @@ export function SovereignDashboard({ demoMode = false }: { demoMode?: boolean } 
 
     setState((prev) => ({
       ...prev,
-      runs: [...allRuns, ...prev.runs].slice(0, 500),
+      runs: mergeScrapeRuns(prev.runs, allRuns),
       lastScheduledRun: new Date().toISOString(),
       driftAlerts: [...newAlerts, ...prev.driftAlerts].slice(0, 100),
     }));
@@ -792,7 +803,7 @@ export function SovereignDashboard({ demoMode = false }: { demoMode?: boolean } 
   }
 
   /** Run a single scrape against one specific provider */
-  async function callScrapeOne(prompt: string, provider: Provider): Promise<ScrapeRun | null> {
+  async function callScrapeOne(prompt: string, provider: Provider, promptTags: string[] = []): Promise<ScrapeRun | null> {
     if (demoMode) { setMessage("Demo mode — API calls are disabled"); return null; }
     try {
       const response = await fetch("/api/scrape", {
@@ -813,9 +824,12 @@ export function SovereignDashboard({ demoMode = false }: { demoMode?: boolean } 
       const brandTerms = getBrandTerms();
       const competitorTerms = getCompetitorTerms();
 
-      return {
+      return normalizeScrapeRun({
         provider: data.provider,
         prompt: data.prompt,
+        promptTags,
+        model: data.model,
+        mode: data.mode,
         answer: answerText,
         sources: sourceList,
         createdAt: data.createdAt || new Date().toISOString(),
@@ -823,7 +837,7 @@ export function SovereignDashboard({ demoMode = false }: { demoMode?: boolean } 
         sentiment: detectSentiment(answerText, brandTerms),
         brandMentions: findMentions(answerText, brandTerms),
         competitorMentions: findMentions(answerText, competitorTerms),
-      };
+      });
     } catch {
       return null;
     }
@@ -833,7 +847,7 @@ export function SovereignDashboard({ demoMode = false }: { demoMode?: boolean } 
   callScrapeOneRef.current = callScrapeOne;
 
   /** Run a prompt across all activeProviders in parallel */
-  async function callScrape(prompt: string) {
+  async function callScrape(prompt: string, promptTags: string[] = []) {
     const providers = state.activeProviders.length > 0
       ? state.activeProviders
       : [state.provider];
@@ -843,7 +857,7 @@ export function SovereignDashboard({ demoMode = false }: { demoMode?: boolean } 
 
     try {
       const results = await Promise.allSettled(
-        providers.map((p) => callScrapeOne(prompt, p)),
+        providers.map((p) => callScrapeOne(prompt, p, promptTags)),
       );
 
       const runs: ScrapeRun[] = results
@@ -857,7 +871,7 @@ export function SovereignDashboard({ demoMode = false }: { demoMode?: boolean } 
 
       setState((prev) => ({
         ...prev,
-        runs: [...runs, ...prev.runs].slice(0, 500),
+        runs: mergeScrapeRuns(prev.runs, runs),
       }));
 
       const failed = count - runs.length;
@@ -873,9 +887,10 @@ export function SovereignDashboard({ demoMode = false }: { demoMode?: boolean } 
 
   /** Batch run all custom prompts across all active providers — fully parallel */
   async function batchRunAllPrompts() {
-    const prompts = state.customPrompts.map((p) =>
-      p.text.replace(/\{brand\}/gi, state.brand.brandName || "our brand"),
-    );
+    const prompts = state.customPrompts.map((p) => ({
+      text: p.text.replace(/\{brand\}/gi, state.brand.brandName || "our brand"),
+      tags: p.tags,
+    }));
     if (prompts.length === 0) {
       setMessage("No tracking prompts to run. Add prompts first.");
       return;
@@ -889,7 +904,7 @@ export function SovereignDashboard({ demoMode = false }: { demoMode?: boolean } 
 
     // Fire ALL prompt × provider combinations at once
     const jobs = prompts.flatMap((prompt) =>
-      providers.map((p) => callScrapeOne(prompt, p)),
+      providers.map((p) => callScrapeOne(prompt.text, p, prompt.tags)),
     );
     const results = await Promise.allSettled(jobs);
 
@@ -905,7 +920,7 @@ export function SovereignDashboard({ demoMode = false }: { demoMode?: boolean } 
 
     setState((prev) => ({
       ...prev,
-      runs: [...allRuns, ...prev.runs].slice(0, 500),
+      runs: mergeScrapeRuns(prev.runs, allRuns),
     }));
 
     setMessage(
@@ -1233,6 +1248,15 @@ Now analyze all ${competitorList.length} competitors:`,
     setMessage("All data cleared.");
   }
 
+  function importPortableRuns(importedRuns: ScrapeRun[]) {
+    const existing = normalizeScrapeRuns(stateRef.current.runs);
+    const merged = mergeScrapeRuns(existing, importedRuns);
+    const added = merged.length - existing.length;
+    setState((prev) => ({ ...prev, runs: mergeScrapeRuns(prev.runs, importedRuns) }));
+    setMessage(`Imported ${added} new source-level run${added === 1 ? "" : "s"}; ${importedRuns.length - added} duplicate${importedRuns.length - added === 1 ? "" : "s"} skipped.`);
+    return { added, duplicates: importedRuns.length - added };
+  }
+
   function renderActiveTab() {
     if (activeTab === "Project Settings") {
       return (
@@ -1343,7 +1367,15 @@ Now analyze all ${competitorList.length} competitors:`,
     }
 
     if (activeTab === "Citation Opportunities") {
-      return <CitationOpportunitiesTab runs={state.runs} brandWebsites={state.brand.websites} />;
+      return (
+        <CitationOpportunitiesTab
+          runs={state.runs}
+          brandName={state.brand.brandName}
+          brandWebsites={state.brand.websites}
+          workspaceId={activeWsId}
+          onImportRuns={demoMode ? undefined : importPortableRuns}
+        />
+      );
     }
 
     if (activeTab === "SRO Analysis") {

@@ -7,8 +7,21 @@ export type Provider =
   | "grok";
 
 export type ScrapeRun = {
+  /** Stable identifier used to deduplicate imported and scheduled runs */
+  runId?: string;
   provider: Provider;
   prompt: string;
+  /** Prompt tags are copied onto the run so later tag edits do not rewrite history */
+  promptTags?: string[];
+  /** Optional measurement dimensions, usually inferred from market:/service:/location:/topic:/intent: tags */
+  market?: string;
+  service?: string;
+  location?: string;
+  topic?: string;
+  intent?: string;
+  /** Provider model/mode metadata when the collector exposes it */
+  model?: string;
+  mode?: string;
   answer: string;
   sources: string[];
   createdAt: string;
