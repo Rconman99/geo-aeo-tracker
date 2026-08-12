@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import assert from "node:assert/strict";
+import { describeBrightDataHttpError } from "../lib/server/brightdata-scraper.ts";
 import {
   assertResultMatchesRequest,
   buildSummary,
@@ -147,4 +148,25 @@ delete process.env.BRIGHT_DATA_KEY;
 assert.throws(() => PanelSchema.parse({ ...panel, unexpected: true }));
 assert.throws(() => scoreResult(panel, panel.prompts[0], result("chatgpt", panel.prompts[0].text)));
 
-console.log("PASS frame fixed panel: scoring, completeness, secret scrubbing, and fail-closed answer checks");
+const unsupportedAuthError = describeBrightDataHttpError(
+  "scrape",
+  401,
+  '{"error":"Auth method is not supported","debug":"live-secret-value"}',
+);
+assert.match(unsupportedAuthError, /not a supported Bright Data user API key/);
+assert.match(unsupportedAuthError, /brightdata\.com\/cp\/setting\/users/);
+assert.match(unsupportedAuthError, /GitHub Actions and Vercel/);
+assert.ok(!unsupportedAuthError.includes("live-secret-value"));
+
+const genericProviderError = describeBrightDataHttpError(
+  "download",
+  500,
+  "upstream response contained live-secret-value",
+);
+assert.equal(
+  genericProviderError,
+  "Download failed (500). Bright Data response content was omitted to protect credentials.",
+);
+assert.ok(!genericProviderError.includes("live-secret-value"));
+
+console.log("PASS frame fixed panel: scoring, completeness, secret scrubbing, auth guidance, and fail-closed answer checks");
