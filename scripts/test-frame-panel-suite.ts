@@ -13,6 +13,18 @@ const expectedCities = [
   "holladay",
   "sandy",
   "draper",
+  "bluffdale",
+  "herriman",
+  "kearns",
+  "magna",
+  "midvale",
+  "murray",
+  "riverton",
+  "south-jordan",
+  "south-salt-lake",
+  "taylorsville",
+  "west-jordan",
+  "west-valley-city",
 ];
 assert.deepEqual(suite.panels.map((panel) => panel.citySlug), expectedCities);
 assert.deepEqual(suite.scheduledCities, ["salt-lake-city", "millcreek"]);
@@ -55,4 +67,4 @@ assert.throws(() => PanelSuiteSchema.parse({
 const mismatched = await readPanel(path.resolve("config/frame-utah-slc-panel-v1.json"));
 assert.equal(mismatched.city, "Salt Lake City");
 
-console.log("PASS Frame SLV suite: six fixed cities, 54 bounded rows, exact intents, identity boundaries, and fail-closed lookup");
+console.log("PASS Frame SLV suite: 18 fixed cities, 162 bounded rows, exact intents, two-city schedule boundary, and fail-closed lookup");

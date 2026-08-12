@@ -18,6 +18,18 @@ on:
           - holladay
           - sandy
           - draper
+          - bluffdale
+          - herriman
+          - kearns
+          - magna
+          - midvale
+          - murray
+          - riverton
+          - south-jordan
+          - south-salt-lake
+          - taylorsville
+          - west-jordan
+          - west-valley-city
   pull_request:
     paths:
       - '.github/workflows/frame-utah-slc-panel.yml'
@@ -58,9 +70,9 @@ jobs:
       - name: Test scoring, completeness, identity boundaries, and fail-closed behavior
         run: npm run test:frame-panel
 
-      - name: Validate all six fixed panels without provider spend
+      - name: Validate all 18 fixed panels without provider spend
         run: |
-          for PANEL_CITY in salt-lake-city millcreek cottonwood-heights holladay sandy draper; do
+          for PANEL_CITY in salt-lake-city millcreek cottonwood-heights holladay sandy draper bluffdale herriman kearns magna midvale murray riverton south-jordan south-salt-lake taylorsville west-jordan west-valley-city; do
             npm run frame:slv-panel -- --city "$PANEL_CITY" --dry-run
           done
 

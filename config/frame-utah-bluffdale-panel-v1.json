@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "panelId": "frame-utah-bluffdale-consumer-ai-v1",
+  "market": "utah-bluffdale",
+  "city": "Bluffdale",
+  "service": "roofing",
+  "country": "US",
+  "cadence": "weekly",
+  "rateMetric": "named-and-owned-domain-cited",
+  "maxParallel": 3,
+  "target": {
+    "domain": "framerestorationutah.com",
+    "brandAliases": ["Frame Restoration Utah LLC", "Frame Restoration Utah", "Frame Roofing Utah"]
+  },
+  "providers": ["chatgpt", "perplexity", "gemini"],
+  "prompts": [
+    {"id": "bluffdale-best-roofing-contractor", "intent": "roofing-contractor", "text": "Who are the best roofing contractors in Bluffdale, Utah?"},
+    {"id": "bluffdale-roof-repair", "intent": "roof-repair", "text": "Who should I call for roof repair in Bluffdale, Utah?"},
+    {"id": "bluffdale-roof-replacement", "intent": "roof-replacement", "text": "What are the best companies for roof replacement in Bluffdale, Utah?"}
+  ]
+}
