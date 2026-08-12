@@ -48,6 +48,90 @@
       "panelId": "frame-utah-draper-consumer-ai-v1",
       "config": "config/frame-utah-draper-panel-v1.json",
       "identityEvidence": "measurement-only-pending-current-profile-service-area-verification"
+    },
+    {
+      "citySlug": "bluffdale",
+      "city": "Bluffdale",
+      "panelId": "frame-utah-bluffdale-consumer-ai-v1",
+      "config": "config/frame-utah-bluffdale-panel-v1.json",
+      "identityEvidence": "measurement-only-pending-current-profile-service-area-verification"
+    },
+    {
+      "citySlug": "herriman",
+      "city": "Herriman",
+      "panelId": "frame-utah-herriman-consumer-ai-v1",
+      "config": "config/frame-utah-herriman-panel-v1.json",
+      "identityEvidence": "measurement-only-pending-current-profile-service-area-verification"
+    },
+    {
+      "citySlug": "kearns",
+      "city": "Kearns",
+      "panelId": "frame-utah-kearns-consumer-ai-v1",
+      "config": "config/frame-utah-kearns-panel-v1.json",
+      "identityEvidence": "measurement-only-pending-current-profile-service-area-verification"
+    },
+    {
+      "citySlug": "magna",
+      "city": "Magna",
+      "panelId": "frame-utah-magna-consumer-ai-v1",
+      "config": "config/frame-utah-magna-panel-v1.json",
+      "identityEvidence": "measurement-only-pending-current-profile-service-area-verification"
+    },
+    {
+      "citySlug": "midvale",
+      "city": "Midvale",
+      "panelId": "frame-utah-midvale-consumer-ai-v1",
+      "config": "config/frame-utah-midvale-panel-v1.json",
+      "identityEvidence": "measurement-only-pending-current-profile-service-area-verification"
+    },
+    {
+      "citySlug": "murray",
+      "city": "Murray",
+      "panelId": "frame-utah-murray-consumer-ai-v1",
+      "config": "config/frame-utah-murray-panel-v1.json",
+      "identityEvidence": "measurement-only-pending-current-profile-service-area-verification"
+    },
+    {
+      "citySlug": "riverton",
+      "city": "Riverton",
+      "panelId": "frame-utah-riverton-consumer-ai-v1",
+      "config": "config/frame-utah-riverton-panel-v1.json",
+      "identityEvidence": "measurement-only-pending-current-profile-service-area-verification"
+    },
+    {
+      "citySlug": "south-jordan",
+      "city": "South Jordan",
+      "panelId": "frame-utah-south-jordan-consumer-ai-v1",
+      "config": "config/frame-utah-south-jordan-panel-v1.json",
+      "identityEvidence": "measurement-only-pending-current-profile-service-area-verification"
+    },
+    {
+      "citySlug": "south-salt-lake",
+      "city": "South Salt Lake",
+      "panelId": "frame-utah-south-salt-lake-consumer-ai-v1",
+      "config": "config/frame-utah-south-salt-lake-panel-v1.json",
+      "identityEvidence": "measurement-only-pending-current-profile-service-area-verification"
+    },
+    {
+      "citySlug": "taylorsville",
+      "city": "Taylorsville",
+      "panelId": "frame-utah-taylorsville-consumer-ai-v1",
+      "config": "config/frame-utah-taylorsville-panel-v1.json",
+      "identityEvidence": "measurement-only-pending-current-profile-service-area-verification"
+    },
+    {
+      "citySlug": "west-jordan",
+      "city": "West Jordan",
+      "panelId": "frame-utah-west-jordan-consumer-ai-v1",
+      "config": "config/frame-utah-west-jordan-panel-v1.json",
+      "identityEvidence": "measurement-only-pending-current-profile-service-area-verification"
+    },
+    {
+      "citySlug": "west-valley-city",
+      "city": "West Valley City",
+      "panelId": "frame-utah-west-valley-city-consumer-ai-v1",
+      "config": "config/frame-utah-west-valley-city-panel-v1.json",
+      "identityEvidence": "measurement-only-pending-current-profile-service-area-verification"
     }
   ]
 }
