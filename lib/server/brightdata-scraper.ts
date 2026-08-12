@@ -45,6 +45,9 @@ const providerBaseUrl: Record<Provider, string> = {
   grok: "https://grok.com/",
 };
 
+const BRIGHT_DATA_USER_SETTINGS_URL =
+  "https://brightdata.com/cp/setting/users";
+
 type ScrapeRequest = {
   provider: Provider;
   prompt: string;
@@ -85,6 +88,32 @@ function withAuthHeaders() {
     Authorization: `Bearer ${key}`,
     "Content-Type": "application/json",
   };
+}
+
+export function describeBrightDataHttpError(
+  operation: "scrape" | "monitor" | "download",
+  status: number,
+  responseBody = "",
+) {
+  const operationLabel =
+    operation === "scrape"
+      ? "Scrape"
+      : operation === "monitor"
+        ? "Monitor"
+        : "Download";
+  const normalizedBody = responseBody.toLowerCase();
+
+  if (status === 401) {
+    const credentialHint = normalizedBody.includes(
+      "auth method is not supported",
+    )
+      ? "The configured value is not a supported Bright Data user API key."
+      : "The configured Bright Data user API key is missing, invalid, or expired.";
+
+    return `${operationLabel} failed (401): ${credentialHint} Generate or rotate the user API key at ${BRIGHT_DATA_USER_SETTINGS_URL}, then replace BRIGHT_DATA_KEY in GitHub Actions and Vercel.`;
+  }
+
+  return `${operationLabel} failed (${status}). Bright Data response content was omitted to protect credentials.`;
 }
 
 function stripAnswerHtml(value: unknown): unknown {
@@ -323,7 +352,10 @@ async function monitorUntilReady(snapshotId: string) {
     );
 
     if (!monitorRes.ok) {
-      throw new Error(`Monitor failed (${monitorRes.status})`);
+      const responseBody = await monitorRes.text();
+      throw new Error(
+        describeBrightDataHttpError("monitor", monitorRes.status, responseBody),
+      );
     }
 
     const monitorJson = (await monitorRes.json()) as {
@@ -359,7 +391,10 @@ async function downloadSnapshot(snapshotId: string) {
   );
 
   if (!response.ok) {
-    throw new Error(`Download failed (${response.status})`);
+    const responseBody = await response.text();
+    throw new Error(
+      describeBrightDataHttpError("download", response.status, responseBody),
+    );
   }
 
   return response.json();
@@ -416,7 +451,9 @@ export async function runAiScraper(
   } else {
     if (!scrapeResponse.ok) {
       const text = await scrapeResponse.text();
-      throw new Error(`Scrape failed (${scrapeResponse.status}): ${text}`);
+      throw new Error(
+        describeBrightDataHttpError("scrape", scrapeResponse.status, text),
+      );
     }
     payload = await scrapeResponse.json();
   }
