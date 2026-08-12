@@ -195,13 +195,16 @@ export function scoreResult(
   const matchedAliases = panel.target.brandAliases.filter((alias) =>
     normalizedAnswer.includes(normalizeWords(alias))
   );
-  const ownedSources = result.sources.filter((source) =>
-    belongsToDomain(source, panel.target.domain)
-  );
-  const raw = sanitizeRaw(result.raw, [
+  const secretValues = [
     process.env.BRIGHT_DATA_KEY ?? "",
     process.env.FRAME_AEO_PROTECTION_BYPASS ?? "",
-  ]);
+  ];
+  const answer = redactSensitiveText(result.answer, secretValues);
+  const sources = result.sources.map((source) => redactSensitiveText(source, secretValues));
+  const ownedSources = sources.filter((source) =>
+    belongsToDomain(source, panel.target.domain)
+  );
+  const raw = sanitizeRaw(result.raw, secretValues);
 
   return {
     provider: ProviderSchema.parse(result.provider),
@@ -214,12 +217,12 @@ export function scoreResult(
     namedAndCited: matchedAliases.length > 0 && ownedSources.length > 0,
     matchedAliases,
     ownedSources,
-    sources: result.sources,
-    sourceDomains: [...new Set(result.sources.map(domainOf).filter(Boolean))].sort(),
-    answer: result.answer,
-    answerSha256: sha256(result.answer),
+    sources,
+    sourceDomains: [...new Set(sources.map(domainOf).filter(Boolean))].sort(),
+    answer,
+    answerSha256: sha256(answer),
     rawSha256: sha256(raw),
-    ...(result.snapshotId ? { snapshotId: result.snapshotId } : {}),
+    ...(result.snapshotId ? { snapshotId: redactSensitiveText(result.snapshotId, secretValues) } : {}),
     raw,
   };
 }

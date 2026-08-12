@@ -97,6 +97,24 @@ assert.deepEqual(sanitized, { keep: "ok", nested: { value: "<redacted>" } });
 assert.equal(redactSensitiveText("request secret-value failed", ["secret-value"]), "request <redacted> failed");
 assert.ok(!JSON.stringify(namedAndCited.raw).includes("secret-value"));
 
+process.env.BRIGHT_DATA_KEY = "live-secret-value";
+const scrubbedEverywhere = scoreResult(
+  panel,
+  panel.prompts[0],
+  {
+    ...result(
+      "chatgpt",
+      "Frame Restoration Utah is one company to evaluate. A malformed provider echo included live-secret-value, which must never persist in evidence.",
+      ["https://www.framerestorationutah.com/?debug=live-secret-value"],
+    ),
+    snapshotId: "snapshot-live-secret-value",
+  },
+);
+assert.ok(!JSON.stringify(scrubbedEverywhere).includes("live-secret-value"));
+assert.match(scrubbedEverywhere.answer, /<redacted>/);
+assert.match(scrubbedEverywhere.sources[0], /%3Credacted%3E|<redacted>/);
+delete process.env.BRIGHT_DATA_KEY;
+
 assert.throws(() => PanelSchema.parse({ ...panel, unexpected: true }));
 assert.throws(() => scoreResult(panel, panel.prompts[0], result("chatgpt", panel.prompts[0].text)));
 
