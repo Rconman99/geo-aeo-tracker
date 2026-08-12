@@ -1,7 +1,14 @@
 #!/usr/bin/env node
 
 import assert from "node:assert/strict";
-import { buildSummary, PanelSchema, redactSensitiveText, sanitizeRaw, scoreResult } from "./frame-fixed-panel.ts";
+import {
+  assertResultMatchesRequest,
+  buildSummary,
+  PanelSchema,
+  redactSensitiveText,
+  sanitizeRaw,
+  scoreResult,
+} from "./frame-fixed-panel.ts";
 
 const panel = PanelSchema.parse({
   schemaVersion: 1,
@@ -25,10 +32,15 @@ const panel = PanelSchema.parse({
   ],
 });
 
-function result(provider: "chatgpt" | "perplexity" | "gemini", answer: string, sources: string[] = []) {
+function result(
+  provider: "chatgpt" | "perplexity" | "gemini",
+  answer: string,
+  sources: string[] = [],
+  prompt = panel.prompts[0].text,
+) {
   return {
     provider,
-    prompt: panel.prompts[0].text,
+    prompt,
     answer,
     sources,
     cached: false,
@@ -62,6 +74,7 @@ const citedOnly = scoreResult(
     "perplexity",
     "Several local contractors appear in current search results. Compare licenses, inspection notes, exclusions, and written warranty terms before choosing.",
     ["https://sub.framerestorationutah.com/reference"],
+    panel.prompts[1].text,
   ),
 );
 assert.equal(citedOnly.named, false);
@@ -75,6 +88,7 @@ const neither = scoreResult(
     "gemini",
     "Compare at least three Utah roofers using their license records, detailed scopes, exclusions, project evidence, and written warranties.",
     ["https://example.org/roofers"],
+    panel.prompts[2].text,
   ),
 );
 assert.equal(neither.named, false);
@@ -96,6 +110,21 @@ const sanitized = sanitizeRaw({ token: "bad", keep: "ok", nested: { cookie: "bad
 assert.deepEqual(sanitized, { keep: "ok", nested: { value: "<redacted>" } });
 assert.equal(redactSensitiveText("request secret-value failed", ["secret-value"]), "request <redacted> failed");
 assert.ok(!JSON.stringify(namedAndCited.raw).includes("secret-value"));
+
+assert.doesNotThrow(() => assertResultMatchesRequest("chatgpt", panel.prompts[0], result(
+  "chatgpt",
+  "Frame Restoration Utah is one company a homeowner could evaluate using current licensing, scope, and written terms.",
+)));
+assert.throws(() => assertResultMatchesRequest("chatgpt", panel.prompts[0], result(
+  "perplexity",
+  "Several local roofing companies appear in current results; compare licensing, written scope, and exclusions before choosing.",
+)), /wrong provider/);
+assert.throws(() => assertResultMatchesRequest("chatgpt", panel.prompts[0], result(
+  "chatgpt",
+  "Several local roofing companies appear in current results; compare licensing, written scope, and exclusions before choosing.",
+  [],
+  "Who should I call for plumbing repair in Salt Lake City, Utah?",
+)), /different prompt/);
 
 process.env.BRIGHT_DATA_KEY = "live-secret-value";
 const scrubbedEverywhere = scoreResult(

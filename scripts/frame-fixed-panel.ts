@@ -92,11 +92,11 @@ const ScrapeResultSchema = z.object({
   provider: ProviderSchema,
   prompt: z.string(),
   answer: z.string(),
-  sources: z.array(z.string()),
+  sources: z.array(z.url()),
   snapshotId: z.string().optional(),
   cached: z.boolean(),
   raw: z.unknown(),
-  createdAt: z.string(),
+  createdAt: z.iso.datetime(),
 }).passthrough();
 
 type ScoredRow = {
@@ -118,6 +118,19 @@ type ScoredRow = {
   snapshotId?: string;
   raw: unknown;
 };
+
+export function assertResultMatchesRequest(
+  provider: Provider,
+  prompt: Panel["prompts"][number],
+  result: Pick<ScrapeResult, "provider" | "prompt">,
+): void {
+  assert.equal(result.provider, provider, `${prompt.id} returned the wrong provider`);
+  assert.equal(
+    normalizeWords(result.prompt),
+    normalizeWords(prompt.text),
+    `${provider} returned a different prompt for ${prompt.id}`,
+  );
+}
 
 const SENSITIVE_KEY = /api[_-]?key|authorization|cookie|credential|password|secret|token/i;
 
@@ -406,6 +419,7 @@ async function main(): Promise<number> {
   const scored = await runWithLimit(matrix, panel.maxParallel, async ({ provider, prompt }) => {
     console.error(`→ ${provider} · ${prompt.id}`);
     const result = await collectResult(endpoint, provider, prompt.text, panel.country);
+    assertResultMatchesRequest(provider, prompt, result);
     return scoreResult(panel, prompt, result);
   });
   const summary = buildSummary(panel, scored);
