@@ -1,0 +1,141 @@
+name: Frame Utah SLV consumer AI panel
+
+on:
+  schedule:
+    # Mondays 11:15 UTC, after the 09:00 UTC DataForSEO panel in the Utah repo.
+    - cron: '15 11 * * 1'
+  workflow_dispatch:
+    inputs:
+      city:
+        description: Fixed city panel to measure (nine provider/prompt rows)
+        required: true
+        default: salt-lake-city
+        type: choice
+        options:
+          - salt-lake-city
+          - millcreek
+          - cottonwood-heights
+          - holladay
+          - sandy
+          - draper
+  pull_request:
+    paths:
+      - '.github/workflows/frame-utah-slc-panel.yml'
+      - 'config/frame-utah-*-panel-v1.json'
+      - 'config/frame-utah-slv-panel-suite-v1.json'
+      - 'lib/server/brightdata-scraper.ts'
+      - 'scripts/frame-fixed-panel.ts'
+      - 'scripts/test-frame-fixed-panel.ts'
+      - 'scripts/test-frame-panel-suite.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: frame-utah-slv-consumer-ai-panel
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Test scoring, completeness, identity boundaries, and fail-closed behavior
+        run: npm run test:frame-panel
+
+      - name: Validate all six fixed panels without provider spend
+        run: |
+          for PANEL_CITY in salt-lake-city millcreek cottonwood-heights holladay sandy draper; do
+            npm run frame:slv-panel -- --city "$PANEL_CITY" --dry-run
+          done
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Production build
+        run: npm run build
+
+  measure:
+    needs: validate
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      REQUESTED_CITY: ${{ inputs.city }}
+      PANEL_SUITE: config/frame-utah-slv-panel-suite-v1.json
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Resolve eligible city selection
+        run: |
+          if [ -n "$REQUESTED_CITY" ]; then
+            PANEL_CITIES="$REQUESTED_CITY"
+          else
+            PANEL_CITIES=$(jq -r '.scheduledCities | join(" ")' "$PANEL_SUITE")
+          fi
+          echo "PANEL_CITIES=$PANEL_CITIES" >> "$GITHUB_ENV"
+
+      - name: Validate every selected fixed city panel without provider spend
+        run: |
+          for PANEL_CITY in $PANEL_CITIES; do
+            npm run frame:slv-panel -- --city "$PANEL_CITY" --dry-run
+          done
+
+      - name: Measure every selected complete city panel
+        env:
+          BRIGHT_DATA_KEY: ${{ secrets.BRIGHT_DATA_KEY }}
+        run: |
+          for PANEL_CITY in $PANEL_CITIES; do
+            npm run frame:slv-panel -- --city "$PANEL_CITY"
+          done
+
+      - name: Add measurement summary
+        if: always()
+        run: |
+          for PANEL_CITY in $PANEL_CITIES; do
+            PANEL_ID=$(jq -r --arg city "$PANEL_CITY" '.panels[] | select(.citySlug == $city) | .panelId' "$PANEL_SUITE")
+            if [ -f "data/fixed-panels/${PANEL_ID}/latest.md" ]; then
+              cat "data/fixed-panels/${PANEL_ID}/latest.md" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+      - name: Commit the complete raw panel
+        run: |
+          git config user.name "Frame AEO Tracker"
+          git config user.email "aeo-tracker@users.noreply.github.com"
+          for PANEL_CITY in $PANEL_CITIES; do
+            PANEL_ID=$(jq -r --arg city "$PANEL_CITY" '.panels[] | select(.citySlug == $city) | .panelId' "$PANEL_SUITE")
+            git add "data/fixed-panels/${PANEL_ID}/"
+          done
+          if git diff --cached --quiet; then
+            echo "No fixed-panel change to commit."
+            exit 0
+          fi
+          TODAY=$(date -u +%F)
+          git commit -m "chore(aeo): SLV consumer AI panel ${TODAY} [cloud]"
+          git push
