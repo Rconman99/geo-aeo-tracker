@@ -18,6 +18,18 @@ on:
           - holladay
           - sandy
           - draper
+  pull_request:
+    paths:
+      - '.github/workflows/frame-utah-slc-panel.yml'
+      - 'config/frame-utah-*-panel-v1.json'
+      - 'config/frame-utah-slv-panel-suite-v1.json'
+      - 'lib/server/brightdata-scraper.ts'
+      - 'scripts/frame-fixed-panel.ts'
+      - 'scripts/test-frame-fixed-panel.ts'
+      - 'scripts/test-frame-panel-suite.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
 
 permissions:
   contents: write
@@ -27,7 +39,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Test scoring, completeness, identity boundaries, and fail-closed behavior
+        run: npm run test:frame-panel
+
+      - name: Validate all six fixed panels without provider spend
+        run: |
+          for PANEL_CITY in salt-lake-city millcreek cottonwood-heights holladay sandy draper; do
+            npm run frame:slv-panel -- --city "$PANEL_CITY" --dry-run
+          done
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Production build
+        run: npm run build
+
   measure:
+    needs: validate
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -45,9 +90,6 @@ jobs:
 
       - name: Install locked dependencies
         run: npm ci
-
-      - name: Test scoring and fail-closed behavior
-        run: npm run test:frame-panel
 
       - name: Resolve eligible city selection
         run: |
