@@ -27,6 +27,15 @@ const providerToDatasetEnv: Record<Provider, string> = {
   grok: "BRIGHT_DATA_DATASET_GROK",
 };
 
+const providerDefaultDataset: Record<Provider, string> = {
+  chatgpt: "gd_m7aof0k82r803d5bjm",
+  perplexity: "gd_m7dhdot1vw9a7gc1n",
+  copilot: "gd_m7di5jy6s9geokz8w",
+  gemini: "gd_mbz66arm2mf9cu856y",
+  google_ai: "gd_mcswdt6z2elth3zqr2",
+  grok: "gd_m8ve0u141icu75ae74",
+};
+
 const providerBaseUrl: Record<Provider, string> = {
   chatgpt: "https://chatgpt.com/",
   perplexity: "https://www.perplexity.ai/",
@@ -59,7 +68,7 @@ function getApiKey() {
 }
 
 function getDatasetId(provider: Provider) {
-  return process.env[providerToDatasetEnv[provider]];
+  return process.env[providerToDatasetEnv[provider]] || providerDefaultDataset[provider];
 }
 
 function buildCacheKey(input: ScrapeRequest) {

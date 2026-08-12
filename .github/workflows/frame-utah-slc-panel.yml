@@ -1,0 +1,62 @@
+name: Frame Utah SLC consumer AI panel
+
+on:
+  schedule:
+    # Mondays 11:15 UTC, after the 09:00 UTC DataForSEO panel in the Utah repo.
+    - cron: '15 11 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: frame-utah-slc-consumer-ai-panel
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Test scoring and fail-closed behavior
+        run: npm run test:frame-panel
+
+      - name: Validate the fixed panel without provider spend
+        run: npm run frame:slc-panel -- --dry-run
+
+      - name: Measure the complete 3-provider panel
+        env:
+          BRIGHT_DATA_KEY: ${{ secrets.BRIGHT_DATA_KEY }}
+        run: npm run frame:slc-panel
+
+      - name: Add measurement summary
+        if: always()
+        run: |
+          if [ -f data/fixed-panels/frame-utah-salt-lake-city-consumer-ai-v1/latest.md ]; then
+            cat data/fixed-panels/frame-utah-salt-lake-city-consumer-ai-v1/latest.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Commit the complete raw panel
+        run: |
+          git config user.name "Frame AEO Tracker"
+          git config user.email "aeo-tracker@users.noreply.github.com"
+          git add data/fixed-panels/frame-utah-salt-lake-city-consumer-ai-v1/
+          if git diff --cached --quiet; then
+            echo "No fixed-panel change to commit."
+            exit 0
+          fi
+          TODAY=$(date -u +%F)
+          git commit -m "chore(aeo): SLC consumer AI panel ${TODAY} [cloud]"
+          git push

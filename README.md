@@ -223,6 +223,19 @@ Want to deploy a read-only preview with sample data and no API keys?
 
 All routes include input validation and error handling. Most routes use in-memory caching to minimize API costs.
 
+## Frame Utah fixed panel
+
+The repository also owns a fail-closed weekly operations panel for Frame Restoration Utah. It runs three fixed Salt Lake City buyer prompts against ChatGPT, Perplexity, and Gemini, preserves sanitized raw answers and source rows, and scores brand naming, owned-domain citation, and their intersection separately.
+
+```bash
+npm run test:frame-panel
+npm run frame:slc-panel -- --dry-run
+BRIGHT_DATA_KEY=... npm run frame:slc-panel
+FRAME_AEO_PROTECTION_BYPASS=... npm run frame:slc-panel -- --endpoint https://protected-tracker-preview.example
+```
+
+The live run writes versioned evidence under `data/fixed-panels/frame-utah-salt-lake-city-consumer-ai-v1/`. A provider error, empty answer, prompt echo, or incomplete 3×3 matrix exits non-zero and does not replace `latest`. The GitHub workflow needs only the `BRIGHT_DATA_KEY` repository secret because the official dataset identifiers have non-secret defaults. The endpoint mode exists for a protected deployment that already owns the collector credential; its protection bypass is runtime-only and must never be committed.
+
 ## Tech Stack
 
 | Layer | Technology |
