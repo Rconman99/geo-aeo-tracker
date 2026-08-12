@@ -39,7 +39,52 @@ export const PanelSchema = z.object({
   ),
 }).strict();
 
+export const PanelSuiteSchema = z.object({
+  schemaVersion: z.literal(1),
+  suiteId: z.string().regex(/^[a-z0-9-]+$/),
+  market: z.string().regex(/^[a-z0-9-]+$/),
+  scheduledCities: z.array(z.string().regex(/^[a-z0-9-]+$/)).min(1).refine(
+    (items) => new Set(items).size === items.length,
+    "scheduled city slugs must be unique",
+  ),
+  panels: z.array(z.object({
+    citySlug: z.string().regex(/^[a-z0-9-]+$/),
+    city: z.string().min(2),
+    panelId: z.string().regex(/^[a-z0-9-]+$/),
+    config: z.string().regex(/^config\/[a-z0-9-]+\.json$/),
+    identityEvidence: z.enum([
+      "verified-profile-city",
+      "saved-service-area-observed",
+      "measurement-only-pending-current-profile-service-area-verification",
+    ]),
+  }).strict()).min(1).refine(
+    (items) => new Set(items.map((item) => item.citySlug)).size === items.length,
+    "suite city slugs must be unique",
+  ).refine(
+    (items) => new Set(items.map((item) => item.panelId)).size === items.length,
+    "suite panel ids must be unique",
+  ),
+}).strict().superRefine((suite, context) => {
+  for (const citySlug of suite.scheduledCities) {
+    const panel = suite.panels.find((candidate) => candidate.citySlug === citySlug);
+    if (!panel) {
+      context.addIssue({
+        code: "custom",
+        path: ["scheduledCities"],
+        message: `${citySlug} must identify a panel in the suite`,
+      });
+    } else if (panel.identityEvidence === "measurement-only-pending-current-profile-service-area-verification") {
+      context.addIssue({
+        code: "custom",
+        path: ["scheduledCities"],
+        message: `${citySlug} cannot be scheduled until current identity evidence is verified`,
+      });
+    }
+  }
+});
+
 type Panel = z.infer<typeof PanelSchema>;
+type PanelSuite = z.infer<typeof PanelSuiteSchema>;
 type Provider = z.infer<typeof ProviderSchema>;
 type ScrapeResult = Awaited<ReturnType<typeof runAiScraper>>;
 
@@ -216,9 +261,26 @@ export function buildSummary(panel: Panel, rows: ScoredRow[]) {
   };
 }
 
-async function readPanel(configPath: string): Promise<Panel> {
+export async function readPanel(configPath: string): Promise<Panel> {
   const { readFile } = await import("node:fs/promises");
   return PanelSchema.parse(JSON.parse(await readFile(configPath, "utf8")));
+}
+
+export async function readPanelSuite(manifestPath: string): Promise<PanelSuite> {
+  const { readFile } = await import("node:fs/promises");
+  return PanelSuiteSchema.parse(JSON.parse(await readFile(manifestPath, "utf8")));
+}
+
+export async function resolveSuitePanel(manifestPath: string, citySlug: string): Promise<Panel> {
+  const suite = await readPanelSuite(manifestPath);
+  const entry = suite.panels.find((panel) => panel.citySlug === citySlug);
+  if (!entry) {
+    throw new Error(`city ${citySlug} is not declared in suite ${suite.suiteId}`);
+  }
+  const panel = await readPanel(path.resolve(entry.config));
+  assert.equal(panel.panelId, entry.panelId, `${citySlug} panel id differs from suite manifest`);
+  assert.equal(panel.city, entry.city, `${citySlug} city differs from suite manifest`);
+  return panel;
 }
 
 async function collectResult(
@@ -306,6 +368,8 @@ async function main(): Promise<number> {
   const { values } = parseArgs({
     options: {
       config: { type: "string", short: "c" },
+      manifest: { type: "string", short: "m" },
+      city: { type: "string" },
       "output-dir": { type: "string" },
       endpoint: { type: "string" },
       "dry-run": { type: "boolean", default: false },
@@ -313,9 +377,17 @@ async function main(): Promise<number> {
     strict: true,
     allowPositionals: false,
   });
-  if (!values.config) throw new Error("--config is required");
-  const configPath = path.resolve(values.config);
-  const panel = await readPanel(configPath);
+  const directMode = Boolean(values.config);
+  const suiteMode = Boolean(values.manifest || values.city);
+  if (directMode === suiteMode) {
+    throw new Error("use either --config, or both --manifest and --city");
+  }
+  if (suiteMode && (!values.manifest || !values.city)) {
+    throw new Error("--manifest and --city are required together");
+  }
+  const panel = directMode
+    ? await readPanel(path.resolve(values.config!))
+    : await resolveSuitePanel(path.resolve(values.manifest!), values.city!);
   const outputDir = path.resolve(values["output-dir"] ?? path.join("data", "fixed-panels", panel.panelId));
   const matrix = panel.providers.flatMap((provider) => panel.prompts.map((prompt) => ({ provider, prompt })));
 

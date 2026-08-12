@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "suiteId": "frame-utah-salt-lake-valley-consumer-ai-v1",
+  "market": "utah-salt-lake-valley",
+  "scheduledCities": [
+    "salt-lake-city",
+    "millcreek"
+  ],
+  "panels": [
+    {
+      "citySlug": "salt-lake-city",
+      "city": "Salt Lake City",
+      "panelId": "frame-utah-salt-lake-city-consumer-ai-v1",
+      "config": "config/frame-utah-slc-panel-v1.json",
+      "identityEvidence": "verified-profile-city"
+    },
+    {
+      "citySlug": "millcreek",
+      "city": "Millcreek",
+      "panelId": "frame-utah-millcreek-consumer-ai-v1",
+      "config": "config/frame-utah-millcreek-panel-v1.json",
+      "identityEvidence": "saved-service-area-observed"
+    },
+    {
+      "citySlug": "cottonwood-heights",
+      "city": "Cottonwood Heights",
+      "panelId": "frame-utah-cottonwood-heights-consumer-ai-v1",
+      "config": "config/frame-utah-cottonwood-heights-panel-v1.json",
+      "identityEvidence": "measurement-only-pending-current-profile-service-area-verification"
+    },
+    {
+      "citySlug": "holladay",
+      "city": "Holladay",
+      "panelId": "frame-utah-holladay-consumer-ai-v1",
+      "config": "config/frame-utah-holladay-panel-v1.json",
+      "identityEvidence": "measurement-only-pending-current-profile-service-area-verification"
+    },
+    {
+      "citySlug": "sandy",
+      "city": "Sandy",
+      "panelId": "frame-utah-sandy-consumer-ai-v1",
+      "config": "config/frame-utah-sandy-panel-v1.json",
+      "identityEvidence": "measurement-only-pending-current-profile-service-area-verification"
+    },
+    {
+      "citySlug": "draper",
+      "city": "Draper",
+      "panelId": "frame-utah-draper-consumer-ai-v1",
+      "config": "config/frame-utah-draper-panel-v1.json",
+      "identityEvidence": "measurement-only-pending-current-profile-service-area-verification"
+    }
+  ]
+}

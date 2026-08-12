@@ -223,18 +223,22 @@ Want to deploy a read-only preview with sample data and no API keys?
 
 All routes include input validation and error handling. Most routes use in-memory caching to minimize API costs.
 
-## Frame Utah fixed panel
+## Frame Utah fixed panels
 
-The repository also owns a fail-closed weekly operations panel for Frame Restoration Utah. It runs three fixed Salt Lake City buyer prompts against ChatGPT, Perplexity, and Gemini, preserves sanitized raw answers and source rows, and scores brand naming, owned-domain citation, and their intersection separately.
+The repository also owns a fail-closed weekly operations suite for Frame Restoration Utah. Each city panel runs three fixed buyer prompts against ChatGPT, Perplexity, and Gemini, preserves sanitized raw answers and source rows, and scores brand naming, owned-domain citation, and their intersection separately.
 
 ```bash
 npm run test:frame-panel
 npm run frame:slc-panel -- --dry-run
 BRIGHT_DATA_KEY=... npm run frame:slc-panel
-FRAME_AEO_PROTECTION_BYPASS=... npm run frame:slc-panel -- --endpoint https://protected-tracker-preview.example
+npm run frame:slv-panel -- --city millcreek --dry-run
+BRIGHT_DATA_KEY=... npm run frame:slv-panel -- --city millcreek
+FRAME_AEO_PROTECTION_BYPASS=... npm run frame:slv-panel -- --city salt-lake-city --endpoint https://protected-tracker-preview.example
 ```
 
-The live run writes versioned evidence under `data/fixed-panels/frame-utah-salt-lake-city-consumer-ai-v1/`. A provider error, empty answer, prompt echo, or incomplete 3×3 matrix exits non-zero and does not replace `latest`. The GitHub workflow needs only the `BRIGHT_DATA_KEY` repository secret because the official dataset identifiers have non-secret defaults. The endpoint mode exists for a protected deployment that already owns the collector credential; its protection bypass is runtime-only and must never be committed.
+The suite manifest is `config/frame-utah-slv-panel-suite-v1.json`. Weekly scheduling is intentionally limited to Salt Lake City and Millcreek because those are the only two entries with current identity evidence; Cottonwood Heights, Holladay, Sandy, and Draper are available by manual dispatch for measurement but cannot enter the weekly schedule until their current Salt Lake profile service-area evidence is verified.
+
+Live runs write versioned evidence under `data/fixed-panels/<panel-id>/`. A provider error, empty answer, prompt echo, incomplete 3×3 matrix, undeclared city, or suite/config mismatch exits non-zero and does not commit a replacement `latest`. The GitHub workflow needs only the `BRIGHT_DATA_KEY` repository secret because the official dataset identifiers have non-secret defaults. The endpoint mode exists for a protected deployment that already owns the collector credential; its protection bypass is runtime-only and must never be committed.
 
 ## Tech Stack
 

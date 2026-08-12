@@ -10,8 +10,10 @@
     "test:portability": "node scripts/test-run-portability.mjs",
     "test:scraper": "node --env-file=.env scripts/test-scraper.js",
     "test:pillar": "node scripts/test-pillar.js",
-    "test:frame-panel": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-frame-fixed-panel.ts",
-    "frame:slc-panel": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/frame-fixed-panel.ts --config config/frame-utah-slc-panel-v1.json"
+    "test:frame-panel": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-frame-fixed-panel.ts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-frame-panel-suite.ts",
+    "frame:panel": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/frame-fixed-panel.ts",
+    "frame:slc-panel": "npm run frame:panel -- --config config/frame-utah-slc-panel-v1.json",
+    "frame:slv-panel": "npm run frame:panel -- --manifest config/frame-utah-slv-panel-suite-v1.json"
   },
   "dependencies": {
     "@google/genai": "^1.44.0",

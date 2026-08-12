@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "panelId": "frame-utah-cottonwood-heights-consumer-ai-v1",
+  "market": "utah-cottonwood-heights",
+  "city": "Cottonwood Heights",
+  "service": "roofing",
+  "country": "US",
+  "cadence": "weekly",
+  "rateMetric": "named-and-owned-domain-cited",
+  "maxParallel": 3,
+  "target": {
+    "domain": "framerestorationutah.com",
+    "brandAliases": ["Frame Restoration Utah LLC", "Frame Restoration Utah", "Frame Roofing Utah"]
+  },
+  "providers": ["chatgpt", "perplexity", "gemini"],
+  "prompts": [
+    {"id": "cottonwood-heights-best-roofing-contractor", "intent": "roofing-contractor", "text": "Who are the best roofing contractors in Cottonwood Heights, Utah?"},
+    {"id": "cottonwood-heights-roof-repair", "intent": "roof-repair", "text": "Who should I call for roof repair in Cottonwood Heights, Utah?"},
+    {"id": "cottonwood-heights-roof-replacement", "intent": "roof-replacement", "text": "What are the best companies for roof replacement in Cottonwood Heights, Utah?"}
+  ]
+}
